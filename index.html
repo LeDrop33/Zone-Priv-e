@@ -1,89 +1,145 @@
-
 <!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#100b0e">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ZONE PRIVÉE</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#100b0e;color:#f8edf1;font-family:Arial,sans-serif;min-height:100vh}
-header{text-align:center;padding:35px 20px 20px}
-h1{font-size:30px;letter-spacing:5px;margin:0;color:#e85b79}
-header p{color:#aa929c;font-size:12px;letter-spacing:3px}
-main{max-width:480px;margin:auto;padding:15px}
-.card{background:#21171d;border:1px solid #49303c;border-radius:18px;padding:22px;margin-bottom:18px}
-h2{font-size:18px;margin-top:0}
-button{width:100%;padding:16px;border:0;border-radius:12px;background:#a82d50;color:white;font-size:16px;font-weight:bold;margin-top:12px}
-button:active{transform:scale(.98)}
-select{width:100%;padding:14px;background:#33232c;color:white;border:1px solid #674052;border-radius:10px;margin-top:10px}
-.result{display:none;margin-top:18px;padding:18px;background:#321c29;border-radius:12px;line-height:1.6}
-.small{color:#aa929c;font-size:13px;line-height:1.5}
-footer{text-align:center;color:#745d68;font-size:11px;padding:25px}
+body{margin:0;background:#17151c;color:#f8edf4;font-family:Arial,sans-serif;padding:25px}
+main{max-width:440px;margin:50px auto;text-align:center}
+h1{letter-spacing:5px;font-size:30px}
+p{color:#c8b9c5}
+input,select,button{width:100%;padding:15px;margin:9px 0;border-radius:10px;border:1px solid #625363;font-size:16px}
+input,select{background:#29232e;color:white}
+button{background:#bd6594;color:white;border:0;font-weight:bold}
+button:disabled{opacity:.5}
+.panel{background:#241f29;padding:22px;border-radius:16px;margin-top:20px}
+.hidden{display:none}
+#message{white-space:pre-wrap;color:#e9a9ce;margin-top:15px}
 </style>
 </head>
 <body>
-<header>
-<h1>ZONE PRIVÉE</h1>
-<p>VOTRE JARDIN SECRET</p>
-</header>
 <main>
-<section class="card">
-<h2>Qui joue ce soir ?</h2>
-<p class="small">Choisissez votre profil.</p>
-<select id="profil">
+<h1>ZONE PRIVÉE</h1>
+<p>Votre espace à deux.</p>
+
+<section id="login" class="panel">
+<h2>Connexion</h2>
+<input id="email" type="email" placeholder="Adresse e-mail">
+<input id="password" type="password" placeholder="Mot de passe">
+<button onclick="signIn()">Se connecter</button>
+<button onclick="signUp()">Créer un compte</button>
+</section>
+
+<section id="couple" class="panel hidden">
+<h2>Bienvenue !</h2>
+<p>Choisis ton profil.</p>
+<select id="profile">
 <option value="Monsieur">Monsieur</option>
 <option value="Madame">Madame</option>
-<option value="Les deux">Les deux</option>
 </select>
+<button onclick="createCouple()">Créer notre couple</button>
+<hr>
+<p>Tu as reçu un code d'invitation ?</p>
+<input id="invite" placeholder="Code d'invitation">
+<button onclick="joinCouple()">Rejoindre un couple</button>
 </section>
 
-<section class="card">
-<h2>🌙 Mission du soir</h2>
-<p class="small">Une mission surprise tirée au hasard.</p>
-<button onclick="tirer()">TIRER UNE MISSION 😈</button>
-<div class="result" id="resultat"></div>
+<section id="home" class="panel hidden">
+<h2>Votre espace est prêt ❤️</h2>
+<p id="welcome"></p>
+<p id="coupleInfo"></p>
+<button onclick="signOut()">Se déconnecter</button>
 </section>
 
-<section class="card">
-<h2>🔥 Mission de la semaine</h2>
-<p class="small">Une mission spéciale, indépendante du tirage du soir.</p>
-<button onclick="semaine()">DÉCOUVRIR LE TIRAGE</button>
-<div class="result" id="hebdo"></div>
-</section>
+<div id="message"></div>
 </main>
-<footer>ZONE PRIVÉE · ENTRE VOUS DEUX</footer>
 
 <script>
-const missions=[
-"Ce soir, prenez le temps d'un long massage sensuel.",
-"Ce soir, l'un de vous prend entièrement les commandes.",
-"Ce soir, faites monter le désir uniquement avec des baisers.",
-"Ce soir, préparez une surprise intime à votre partenaire.",
-"Ce soir, explorez ensemble un jeu de sensations les yeux bandés.",
-"Ce soir, offrez à votre partenaire une soirée où il ou elle n'a rien à organiser.",
-"Ce soir, utilisez un accessoire intime choisi ensemble.",
-"Ce soir, laissez votre partenaire choisir votre prochain défi.",
-"Ce soir, prenez le temps de vous retrouver sans téléphone.",
-"Ce soir, surprenez votre partenaire avec une initiative sensuelle."
-];
+const SUPABASE_URL = "https://xiarrqxzvooczzdkkyah.supabase.co";
+const SUPABASE_KEY = "sb_publishable_yjK1PQEy-L9XcgRREayUFQ_Brg_pDsy";
 
-function tirer(){
-const profil=document.getElementById("profil").value;
-const mission=missions[Math.floor(Math.random()*missions.length)];
-const box=document.getElementById("resultat");
-box.innerHTML="<strong>Mission pour : "+profil+"</strong><br><br>"+mission;
-box.style.display="block";
+const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let currentUser = null;
+
+function msg(t){document.getElementById("message").textContent=t;}
+
+function show(id){
+["login","couple","home"].forEach(x=>
+document.getElementById(x).classList.add("hidden"));
+document.getElementById(id).classList.remove("hidden");
 }
 
-function semaine(){
-const personnes=["Monsieur","Madame","Les deux"];
-const personne=personnes[Math.floor(Math.random()*personnes.length)];
-const box=document.getElementById("hebdo");
-box.innerHTML="<strong>Cette semaine : "+personne+" !</strong><br><br>Votre mission spéciale sera bientôt disponible.";
-box.style.display="block";
+async function checkSession(){
+const {data:{session}}=await db.auth.getSession();
+if(!session){show("login");return;}
+currentUser=session.user;
+await loadCouple();
 }
+
+async function signIn(){
+msg("Connexion...");
+const {error}=await db.auth.signInWithPassword({
+email:email.value.trim(),password:password.value
+});
+if(error){msg(error.message);return;}
+await checkSession();
+}
+
+async function signUp(){
+msg("Création du compte...");
+const {error}=await db.auth.signUp({
+email:email.value.trim(),password:password.value
+});
+msg(error?error.message:"Compte créé. Connecte-toi avec tes identifiants.");
+}
+
+async function loadCouple(){
+const {data,error}=await db.from("couple_members")
+.select("couple_id,profile")
+.eq("user_id",currentUser.id).maybeSingle();
+
+if(error){msg(error.message);return;}
+if(!data){show("couple");return;}
+
+show("home");
+document.getElementById("welcome").textContent=
+"Profil : "+data.profile;
+document.getElementById("coupleInfo").textContent=
+"Votre espace commun est connecté.";
+}
+
+async function createCouple(){
+msg("Création du couple...");
+const {data,error}=await db.rpc("create_couple",{
+p_profile:profile.value
+});
+if(error){msg(error.message);return;}
+msg("Réponse Supabase : "+JSON.stringify(data));
+await loadCouple();
+}
+
+async function joinCouple(){
+msg("Connexion au couple...");
+const {data,error}=await db.rpc("join_couple",{
+p_code:invite.value.trim(),
+p_profile:profile.value
+});
+if(error){msg(error.message);return;}
+msg("Réponse Supabase : "+JSON.stringify(data));
+await loadCouple();
+}
+
+async function signOut(){
+await db.auth.signOut();
+currentUser=null;
+show("login");
+msg("");
+}
+
+checkSession();
 </script>
 </body>
 </html>
