@@ -1,1 +1,89 @@
 
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#100b0e">
+<title>ZONE PRIVÉE</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#100b0e;color:#f8edf1;font-family:Arial,sans-serif;min-height:100vh}
+header{text-align:center;padding:35px 20px 20px}
+h1{font-size:30px;letter-spacing:5px;margin:0;color:#e85b79}
+header p{color:#aa929c;font-size:12px;letter-spacing:3px}
+main{max-width:480px;margin:auto;padding:15px}
+.card{background:#21171d;border:1px solid #49303c;border-radius:18px;padding:22px;margin-bottom:18px}
+h2{font-size:18px;margin-top:0}
+button{width:100%;padding:16px;border:0;border-radius:12px;background:#a82d50;color:white;font-size:16px;font-weight:bold;margin-top:12px}
+button:active{transform:scale(.98)}
+select{width:100%;padding:14px;background:#33232c;color:white;border:1px solid #674052;border-radius:10px;margin-top:10px}
+.result{display:none;margin-top:18px;padding:18px;background:#321c29;border-radius:12px;line-height:1.6}
+.small{color:#aa929c;font-size:13px;line-height:1.5}
+footer{text-align:center;color:#745d68;font-size:11px;padding:25px}
+</style>
+</head>
+<body>
+<header>
+<h1>ZONE PRIVÉE</h1>
+<p>VOTRE JARDIN SECRET</p>
+</header>
+<main>
+<section class="card">
+<h2>Qui joue ce soir ?</h2>
+<p class="small">Choisissez votre profil.</p>
+<select id="profil">
+<option value="Monsieur">Monsieur</option>
+<option value="Madame">Madame</option>
+<option value="Les deux">Les deux</option>
+</select>
+</section>
+
+<section class="card">
+<h2>🌙 Mission du soir</h2>
+<p class="small">Une mission surprise tirée au hasard.</p>
+<button onclick="tirer()">TIRER UNE MISSION 😈</button>
+<div class="result" id="resultat"></div>
+</section>
+
+<section class="card">
+<h2>🔥 Mission de la semaine</h2>
+<p class="small">Une mission spéciale, indépendante du tirage du soir.</p>
+<button onclick="semaine()">DÉCOUVRIR LE TIRAGE</button>
+<div class="result" id="hebdo"></div>
+</section>
+</main>
+<footer>ZONE PRIVÉE · ENTRE VOUS DEUX</footer>
+
+<script>
+const missions=[
+"Ce soir, prenez le temps d'un long massage sensuel.",
+"Ce soir, l'un de vous prend entièrement les commandes.",
+"Ce soir, faites monter le désir uniquement avec des baisers.",
+"Ce soir, préparez une surprise intime à votre partenaire.",
+"Ce soir, explorez ensemble un jeu de sensations les yeux bandés.",
+"Ce soir, offrez à votre partenaire une soirée où il ou elle n'a rien à organiser.",
+"Ce soir, utilisez un accessoire intime choisi ensemble.",
+"Ce soir, laissez votre partenaire choisir votre prochain défi.",
+"Ce soir, prenez le temps de vous retrouver sans téléphone.",
+"Ce soir, surprenez votre partenaire avec une initiative sensuelle."
+];
+
+function tirer(){
+const profil=document.getElementById("profil").value;
+const mission=missions[Math.floor(Math.random()*missions.length)];
+const box=document.getElementById("resultat");
+box.innerHTML="<strong>Mission pour : "+profil+"</strong><br><br>"+mission;
+box.style.display="block";
+}
+
+function semaine(){
+const personnes=["Monsieur","Madame","Les deux"];
+const personne=personnes[Math.floor(Math.random()*personnes.length)];
+const box=document.getElementById("hebdo");
+box.innerHTML="<strong>Cette semaine : "+personne+" !</strong><br><br>Votre mission spéciale sera bientôt disponible.";
+box.style.display="block";
+}
+</script>
+</body>
+</html>
