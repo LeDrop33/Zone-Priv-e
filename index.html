@@ -14,17 +14,14 @@ h1{letter-spacing:5px;font-size:28px}
 p{color:#c8b9c5}
 input,select,button,textarea{width:100%;padding:14px;margin:7px 0;border-radius:10px;border:1px solid #625363;font-size:16px}
 input,select,textarea{background:#29232e;color:white}
-textarea{min-height:85px;resize:vertical}
+textarea{min-height:85px}
 button{background:#bd6594;color:white;border:0;font-weight:bold;cursor:pointer}
 button.secondary{background:#49404e}
-button:disabled{opacity:.5}
 .panel,.mission{background:#241f29;padding:18px;border-radius:15px;margin-top:15px;text-align:left}
 .panel h2,.mission h3{text-align:center}
 .hidden{display:none!important}
 #message{white-space:pre-wrap;color:#e9a9ce;margin-top:15px}
-.mission small{color:#bdaebe}
-.mission button{margin-top:8px}
-.response{background:#342b39;padding:10px;border-radius:9px;margin-top:8px;text-align:left}
+.response{background:#342b39;padding:10px;border-radius:9px;margin-top:8px}
 hr{border:0;border-top:1px solid #625363;margin:20px 0}
 </style>
 </head>
@@ -67,15 +64,19 @@ hr{border:0;border-top:1px solid #625363;margin:20px 0}
 </div>
 
 <section id="missions" class="panel hidden">
-<h2>Vos missions</h2>
-<p>Les missions de votre espace commun.</p>
-<div id="missionList">Chargement...</div>
+<h2>Votre mission ❤️</h2>
+<div id="missionDisplay">Chargement...</div>
+<div id="missionResponses"></div>
+<textarea id="answer" placeholder="Écrire votre réponse..."></textarea>
+<button onclick="sendResponse()">Envoyer ma réponse</button>
+<hr>
+<button onclick="nextMission()">Découvrir une autre mission</button>
 <button class="secondary" onclick="showSection('home')">Retour</button>
 </section>
 
 <section id="custom" class="panel hidden">
 <h2>Personnaliser ❤️</h2>
-<p>Ajoutez une mission imaginée par vous ou par votre partenaire.</p>
+<p>Ajoutez une mission imaginée par vous ou votre partenaire.</p>
 <input id="customTitle" placeholder="Nom de votre mission">
 <button onclick="addCustomMission()">Ajouter cette mission</button>
 <button class="secondary" onclick="showSection('home')">Retour</button>
@@ -98,8 +99,7 @@ const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
 let currentUser = null;
 let currentMembership = null;
-let missionsCache = [];
-let responsesCache = [];
+let currentMission = null;
 
 function msg(t){
  document.getElementById("message").textContent=t;
@@ -114,14 +114,15 @@ function show(id){
 function showSection(id){
  ["missions","custom","history"].forEach(x=>
  document.getElementById(x).classList.add("hidden"));
- if(id==="home"){
-  document.getElementById("home").classList.remove("hidden");
- }else{
-  document.getElementById("home").classList.remove("hidden");
+ document.getElementById("home").classList.remove("hidden");
+
+ if(id!=="home"){
   document.getElementById(id).classList.remove("hidden");
  }
+
  msg("");
- if(id==="missions") loadMissions();
+
+ if(id==="missions") loadCurrentMission();
  if(id==="history") loadHistory();
 }
 
@@ -190,57 +191,114 @@ async function joinCouple(){
  await loadCouple();
 }
 
-async function loadMissions(){
- const container=document.getElementById("missionList");
- container.textContent="Chargement des missions...";
+async function displayMission(mission){
+ currentMission=mission;
 
- const {data,error}=await db.from("missions")
- .select("*")
- .eq("couple_id",currentMembership.couple_id)
- .order("created_at",{ascending:false});
+ document.getElementById("missionDisplay").innerHTML=
+  mission
+  ? `<article class="mission">
+       <small>Votre mission</small>
+       <h3>${safe(mission.title)}</h3>
+     </article>`
+  : "Aucune mission disponible.";
 
- if(error){container.textContent="Erreur : "+error.message;return;}
+ document.getElementById("answer").value="";
+ await loadMissionResponses();
+}
 
- missionsCache=data||[];
- if(!missionsCache.length){
-  container.textContent="Aucune mission pour le moment.";
+async function loadCurrentMission(){
+ document.getElementById("missionDisplay").textContent="Tirage en cours...";
+ document.getElementById("missionResponses").innerHTML="";
+ currentMission=null;
+
+ const {data,error}=await db.rpc("get_current_mission");
+
+ if(error){
+  document.getElementById("missionDisplay").textContent="Erreur : "+error.message;
   return;
  }
 
- const {data:responses,error:responseError}=await db.from("mission_responses")
+ const mission=data&&data.length?data[0]:null;
+ await displayMission(mission);
+}
+
+async function nextMission(){
+ if(!currentMembership)return;
+
+ document.getElementById("missionDisplay").textContent="Nouvelle mission...";
+ document.getElementById("missionResponses").innerHTML="";
+ msg("");
+
+ const {data,error}=await db.rpc("next_mission");
+
+ if(error){
+  msg("Erreur : "+error.message);
+  return;
+ }
+
+ const mission=data&&data.length?data[0]:null;
+ await displayMission(mission);
+}
+
+async function loadMissionResponses(){
+ const container=document.getElementById("missionResponses");
+ container.innerHTML="";
+
+ if(!currentMission)return;
+
+ const {data,error}=await db.from("mission_responses")
  .select("*")
- .in("mission_id",missionsCache.map(m=>m.id))
+ .eq("mission_id",currentMission.id)
  .order("created_at",{ascending:true});
 
- if(responseError){container.textContent="Erreur réponses : "+responseError.message;return;}
- responsesCache=responses||[];
+ if(error){
+  container.textContent="Erreur réponses : "+error.message;
+  return;
+ }
 
- container.innerHTML=missionsCache.map(m=>{
-  const answers=responsesCache.filter(r=>r.mission_id===m.id);
-  return `
-   <article class="mission">
-    <h3>${safe(m.title)}</h3>
-    <small>${m.kind==="personnalisee"?"Mission personnalisée":"Mission"}</small>
-    ${answers.map(r=>`
-     <div class="response">
-      <small>${r.user_id===currentUser.id?"Votre réponse":"Réponse du partenaire"}</small>
-      <p>${safe(r.response)}</p>
-     </div>
-    `).join("")}
-    <textarea id="answer-${safe(m.id)}" placeholder="Écrire votre réponse..."></textarea>
-    <button onclick="sendResponse('${safe(m.id)}')">Envoyer ma réponse</button>
-   </article>`;
- }).join("");
+ (data||[]).forEach(r=>{
+  const div=document.createElement("div");
+  div.className="response";
+  const label=document.createElement("small");
+  label.textContent=r.user_id===currentUser.id?"Votre réponse":"Réponse du partenaire";
+  const p=document.createElement("p");
+  p.textContent=r.response;
+  div.append(label,p);
+  container.appendChild(div);
+ });
+}
+
+async function sendResponse(){
+ if(!currentMission){msg("Aucune mission sélectionnée.");return;}
+
+ const response=document.getElementById("answer").value.trim();
+ if(!response){msg("Écris une réponse avant de l'envoyer.");return;}
+
+ msg("Enregistrement de la réponse...");
+
+ const {error}=await db.from("mission_responses").insert({
+  mission_id:currentMission.id,
+  user_id:currentUser.id,
+  response:response
+ });
+
+ if(error){msg("Erreur : "+error.message);return;}
+
+ document.getElementById("answer").value="";
+ msg("Réponse enregistrée ❤️");
+ await loadMissionResponses();
 }
 
 async function addCustomMission(){
  const title=document.getElementById("customTitle").value.trim();
+
  if(!title){msg("Écris d'abord le nom de la mission.");return;}
 
  msg("Ajout de la mission...");
+
  const {error}=await db.from("missions").insert({
   couple_id:currentMembership.couple_id,
-  kind:"personnalisee",
+  kind:"evening",
   title:title,
   assigned_to:null,
   created_by:currentUser.id
@@ -249,63 +307,45 @@ async function addCustomMission(){
  if(error){msg("Erreur : "+error.message);return;}
 
  document.getElementById("customTitle").value="";
- msg("Mission ajoutée ❤️");
-}
-
-async function sendResponse(missionId){
- const field=document.getElementById("answer-"+missionId);
- const response=field.value.trim();
- if(!response){msg("Écris une réponse avant de l'envoyer.");return;}
-
- msg("Enregistrement de la réponse...");
- const {error}=await db.from("mission_responses").insert({
-  mission_id:missionId,
-  user_id:currentUser.id,
-  response:response
- });
-
- if(error){msg("Erreur : "+error.message);return;}
-
- msg("Réponse enregistrée ❤️");
- await loadMissions();
+ msg("Mission ajoutée ❤️ Elle rejoint votre réserve.");
 }
 
 async function loadHistory(){
  const container=document.getElementById("historyList");
  container.textContent="Chargement de l'historique...";
 
- const {data:missions,error}=await db.from("missions")
+ const {data:responses,error}=await db.from("mission_responses")
  .select("*")
- .eq("couple_id",currentMembership.couple_id)
  .order("created_at",{ascending:false});
 
  if(error){container.textContent="Erreur : "+error.message;return;}
- if(!missions||!missions.length){
-  container.textContent="Aucune mission dans l'historique.";
+
+ if(!responses||!responses.length){
+  container.textContent="Aucune réponse dans l'historique.";
   return;
  }
 
- const {data:responses,error:responseError}=await db.from("mission_responses")
- .select("*")
- .in("mission_id",missions.map(m=>m.id))
- .order("created_at",{ascending:false});
+ const ids=[...new Set(responses.map(r=>r.mission_id))];
 
- if(responseError){container.textContent="Erreur : "+responseError.message;return;}
+ const {data:missions,error:missionError}=await db.from("missions")
+ .select("id,title")
+ .in("id",ids);
 
- container.innerHTML=missions.map(m=>{
-  const answers=(responses||[]).filter(r=>r.mission_id===m.id);
-  return `
-   <article class="mission">
-    <h3>${safe(m.title)}</h3>
-    <small>${m.kind==="personnalisee"?"Personnalisée":"Mission"}</small>
-    <p>${answers.length} réponse(s)</p>
-    ${answers.map(r=>`
-     <div class="response">
-      <small>${r.user_id===currentUser.id?"Vous":"Votre partenaire"}</small>
-      <p>${safe(r.response)}</p>
-     </div>
-    `).join("")}
-   </article>`;
+ if(missionError){container.textContent="Erreur : "+missionError.message;return;}
+
+ const byId={};
+ (missions||[]).forEach(m=>byId[m.id]=m);
+
+ container.innerHTML=responses.map(r=>{
+  const mission=byId[r.mission_id];
+  if(!mission)return "";
+  return `<article class="mission">
+   <h3>${safe(mission.title)}</h3>
+   <div class="response">
+    <small>${r.user_id===currentUser.id?"Vous":"Votre partenaire"}</small>
+    <p>${safe(r.response)}</p>
+   </div>
+  </article>`;
  }).join("");
 }
 
@@ -313,6 +353,7 @@ async function signOut(){
  await db.auth.signOut();
  currentUser=null;
  currentMembership=null;
+ currentMission=null;
  show("login");
  msg("");
 }
