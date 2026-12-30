@@ -57,6 +57,13 @@ hr{border:0;border-top:1px solid #625363;margin:20px 0}
 <h2>Votre espace est prêt ❤️</h2>
 <p id="welcome"></p>
 <p>Votre espace commun est connecté.</p>
+<div id="inviteDisplay" class="response hidden">
+ <h3>Inviter Madame ❤️</h3>
+ <p>Transmets ce code à Mandi pour rejoindre votre espace.</p>
+ <p id="inviteCode" style="word-break:break-all;font-weight:bold;text-align:center"></p>
+ <button class="secondary" onclick="copyInviteCode()">Copier le code</button>
+</div>
+<button class="secondary" onclick="generateInviteCode()">Générer le code d'invitation</button>
 <button onclick="showSection('missions')">Voir les missions</button>
 <button class="secondary" onclick="showSection('custom')">Personnaliser les missions</button>
 <button class="secondary" onclick="showSection('history')">Historique</button>
@@ -171,14 +178,40 @@ async function loadCouple(){
  document.getElementById("welcome").textContent="Profil : "+data.profile;
  show("home");
 }
+async function generateInviteCode(){
+ msg("Génération du code...");
+ const {data,error}=await db.rpc("generate_invite_code");
+ if(error){msg("Erreur : "+error.message);return;}
+ document.getElementById("inviteDisplay").classList.remove("hidden");
+ document.getElementById("inviteCode").textContent=data;
+ msg("Code prêt ❤️ Transmets-le à Mandi.");
+}
 
+async function copyInviteCode(){
+ const code=document.getElementById("inviteCode").textContent;
+ if(!code){msg("Génère d'abord un code.");return;}
+ try{
+  await navigator.clipboard.writeText(code);
+  msg("Code copié ❤️");
+ }catch(e){
+  msg("Sélectionne le code et copie-le manuellement.");
+ }
+}
 async function createCouple(){
  msg("Création du couple...");
- const {error}=await db.rpc("create_couple",{
+ const {data,error}=await db.rpc("create_couple",{
   p_profile:document.getElementById("profile").value
  });
  if(error){msg(error.message);return;}
+
+ const code=data?.invite_code;
  await loadCouple();
+
+ if(code){
+  document.getElementById("inviteDisplay").classList.remove("hidden");
+  document.getElementById("inviteCode").textContent=code;
+  msg("Votre couple est créé ❤️ Voici votre code d'invitation.");
+ }
 }
 
 async function joinCouple(){
